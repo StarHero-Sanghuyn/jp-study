@@ -19092,6 +19092,7 @@ header {position:static;}
     const warning = document.getElementById('review-storage');
     if (warning) warning.hidden = !storageFailed;
   }
+  getProgress = () => read(PROGRESS_KEY, {});
 
   function start() {
     const root = document.createElement('section');
