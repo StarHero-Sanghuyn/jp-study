@@ -19539,16 +19539,21 @@ header {position:static;}
       return true;
     });
     const byKey = new Map(all.map(w => [w.reviewKey, w]));
-    const rank = list => list.slice().sort((a,b) => hash(`${day}:${a.reviewKey}`)-hash(`${day}:${b.reviewKey}`));
-    if (!session.words.length) {
+    const rank = (list, count) => {
+      const ordered = list.slice().sort((a,b) => a.reviewKey < b.reviewKey ? -1 : a.reviewKey > b.reviewKey ? 1 : 0);
+      const offset = ordered.length ? (dayNumber * count) % ordered.length : 0;
+      return [...ordered.slice(offset), ...ordered.slice(0,offset)];
+    };
+    if (!session.words.length || session.selectionVersion !== 2) {
       const difficult = all.filter(w => history[w.reviewKey]?.status === 'again');
       const older = all.filter(w => !w.recent);
-      const revision = [...rank(difficult), ...rank(older)].filter((w,i,a) => a.findIndex(x=>x.reviewKey===w.reviewKey)===i).slice(0,3);
+      const revision = [...rank(difficult,3), ...rank(older,3)].filter((w,i,a) => a.findIndex(x=>x.reviewKey===w.reviewKey)===i).slice(0,3);
       const used = new Set(revision.map(w => w.reviewKey));
-      const fresh = rank(all.filter(w => w.recent && !used.has(w.reviewKey))).slice(0,7);
+      const fresh = rank(all.filter(w => w.recent && !used.has(w.reviewKey)),7).slice(0,7);
       const picked = [...fresh, ...revision];
-      for (const w of rank(all)) if (picked.length < 10 && !picked.includes(w)) picked.push(w);
+      for (const w of rank(all,10)) if (picked.length < 10 && !picked.includes(w)) picked.push(w);
       session.words = picked.map(w => w.reviewKey);
+      session.selectionVersion = 2;
       save(stateKey, session);
     }
     const words = session.words.map(k => byKey.get(k)).filter(Boolean);
