@@ -20169,7 +20169,8 @@ header {position:static;}
 #daily-review .review-intro h2 {font-size:1.42rem;overflow-wrap:anywhere;}
 #lesson-game {padding:18px;background:#fffaf0;border:1px solid #ead8b7;border-radius:14px;margin:0 0 18px;font-size:.86rem;}
 #lesson-game .review-heading {margin-bottom:8px;}
-#lesson-game .quiz-line {font-size:1.15rem;font-weight:600;word-break:normal;}
+#lesson-game .quiz-line {font-size:1.15rem;font-weight:600;line-height:2;word-break:normal;}
+.quiz-blank {white-space:nowrap;}
 .lesson-choices {display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
 #lesson-game .lesson-choices button {flex:auto;padding:10px;font-size:1rem;line-height:1.9;}
 #lesson-game button.lesson-answer:disabled {opacity:1;background:#e0f3e9;color:#145a40;border-color:#408765;}
@@ -20564,13 +20565,31 @@ const REVIEW_FOCUS = {"title": "배우가 적성에 맞지 않는다", "source":
       let question = 0, score = 0;
       function play() {
         const answer = priority[question];
-        const line = plain(answer.example_jp);
-        const blank = line.includes(plain(answer.jp)) ? line.replaceAll(plain(answer.jp),'＿＿') : '';
+        const line = answer.example_jp || '';
+        const term = plain(answer.jp);
+        // Match only the base text. Never cut a compound's shared reading in half.
+        let base = '';
+        const cuts = [0];
+        for (const part of line.matchAll(/<ruby>(.*?)<rt>.*?<\/rt><\/ruby>|./gs)) {
+          base += part[1] ?? part[0];
+          cuts[base.length] = part.index + part[0].length;
+        }
+        let blank = '', cursor = 0;
+        for (let pos = base.indexOf(term); term && pos >= 0; pos = base.indexOf(term,cursor)) {
+          const end = pos + term.length;
+          if (cuts[pos] === undefined || cuts[end] === undefined) {
+            blank = '';
+            break;
+          }
+          blank += ruby(line.slice(cuts[cursor],cuts[pos])) + '<span class="quiz-blank">＿＿</span>';
+          cursor = end;
+        }
+        if (blank) blank += ruby(line.slice(cuts[cursor]));
         const choices = priority.slice();
         const start = (dayNumber + question*2) % choices.length;
         choices.push(...choices.splice(0,start));
         game.innerHTML = `<div class="review-heading"><h3>${blank?'빈칸에 들어갈 말은?':'일본어로 뭐라고 할까요?'}</h3><span>${question+1} / 3</span></div>
-          ${blank?`<p lang="ja" class="quiz-line">${text(blank)}</p>`:''}
+          ${blank?`<p lang="ja" class="quiz-line">${blank}</p>`:''}
           <p>${text((blank && answer.example_ko) || answer.ko)}</p>
           <div class="lesson-choices">${choices.map(w=>`<button type="button" lang="ja">${ruby(w.jp)}</button>`).join('')}</div>
           <div class="lesson-result" role="status"></div>`;
